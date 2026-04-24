@@ -1,0 +1,5 @@
+# Project repositories managed by Terraform
+repos: []
+  # - name: project-service
+  #   description: "Service description"
+  #   visibility: private
