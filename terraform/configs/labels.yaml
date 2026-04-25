@@ -11,4 +11,6 @@ default_labels:
   - { name: merge-conflict, color: "ee0701", description: "PR has merge conflicts" }
   - { name: ai-generated, color: "BFD4F2", description: "Created by engineering agent" }
   - { name: needs-triage, color: "FBCA04", description: "Needs human attention" }
+  - { name: repo-request, color: "1D76DB", description: "Request to create a repository" }
+  - { name: repo-delete, color: "B60205", description: "Request to delete a repository" }
 repo_specific_labels: {}
