@@ -1,0 +1,191 @@
+name: scaffold-repo
+run-name: "[${{github.run_number}}] Scaffold repo [${{github.event.issue.title}}]"
+
+on:
+  issues:
+    types: [opened]
+
+concurrency:
+  group: scaffold-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  issues: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  scaffold:
+    if: contains(github.event.issue.labels.*.name, 'repo-request')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Parse issue form
+        id: parse
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const body = context.payload.issue.body || '';
+
+            function getField(name) {
+              const regex = new RegExp(`### ${name}\\s*\\n\\s*([\\s\\S]*?)(?=\\n###|$)`, 'i');
+              const match = body.match(regex);
+              return match ? match[1].trim() : '';
+            }
+
+            const repoName = getField('Repository name');
+            const description = getField('Description');
+            const visibility = getField('Visibility');
+            const justification = getField('Justification');
+
+            if (!repoName) {
+              core.setFailed('Missing required field: Repository name');
+              return;
+            }
+            if (!description) {
+              core.setFailed('Missing required field: Description');
+              return;
+            }
+            if (!visibility) {
+              core.setFailed('Missing required field: Visibility');
+              return;
+            }
+            if (!justification) {
+              core.setFailed('Missing required field: Justification');
+              return;
+            }
+
+            const namePattern = /^[a-z0-9][a-z0-9-]*$/;
+            if (!namePattern.test(repoName)) {
+              core.setFailed(`Invalid repo name: ${repoName} (must be lowercase alphanumeric with hyphens)`);
+              return;
+            }
+
+            const validVisibility = ['private', 'internal', 'public'];
+            if (!validVisibility.includes(visibility)) {
+              core.setFailed(`Invalid visibility: ${visibility} (must be private, internal, or public)`);
+              return;
+            }
+
+            core.setOutput('repo-name', repoName);
+            core.setOutput('description', description);
+            core.setOutput('visibility', visibility);
+            core.setOutput('justification', justification);
+
+      - name: Check if repo already in config
+        env:
+          REPO_NAME: ${{ steps.parse.outputs.repo-name }}
+        run: |
+          if grep -q "name: ${REPO_NAME}$" terraform/configs/repos.yaml; then
+            echo "::error::Repository ${REPO_NAME} already exists in terraform/configs/repos.yaml"
+            exit 1
+          fi
+
+      - name: Add repo to config
+        env:
+          REPO_NAME: ${{ steps.parse.outputs.repo-name }}
+          DESCRIPTION: ${{ steps.parse.outputs.description }}
+          VISIBILITY: ${{ steps.parse.outputs.visibility }}
+        run: |
+          python3 << 'PYEOF'
+          import yaml, os
+
+          repo_name = os.environ["REPO_NAME"]
+          description = os.environ["DESCRIPTION"]
+          visibility = os.environ["VISIBILITY"]
+
+          with open("terraform/configs/repos.yaml") as f:
+              config = yaml.safe_load(f)
+
+          if config.get("repos") is None:
+              config["repos"] = []
+
+          config["repos"].append({
+              "name": repo_name,
+              "description": description,
+              "visibility": visibility
+          })
+
+          with open("terraform/configs/repos.yaml", "w") as f:
+              yaml.dump(config, f, default_flow_style=False, sort_keys=False)
+          PYEOF
+
+      - name: Create PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPO_NAME: ${{ steps.parse.outputs.repo-name }}
+          JUSTIFICATION: ${{ steps.parse.outputs.justification }}
+          VISIBILITY: ${{ steps.parse.outputs.visibility }}
+        run: |
+          BRANCH="infra/${ISSUE_NUMBER}-add-${REPO_NAME}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${BRANCH}"
+          git add terraform/configs/repos.yaml
+          git commit -m "Add ${REPO_NAME} to Terraform config
+
+          Closes #${ISSUE_NUMBER}"
+          git push origin "${BRANCH}"
+
+          PR_URL=$(gh pr create \
+            --title "Add repo: ${REPO_NAME}" \
+            --body "$(cat <<EOF
+## Summary
+
+Create \`nsalab-tmn/${REPO_NAME}\` (${VISIBILITY}).
+
+## Justification
+
+${JUSTIFICATION}
+
+Closes #${ISSUE_NUMBER}
+EOF
+          )")
+
+          echo "pr-url=${PR_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on issue
+        if: success()
+        uses: actions/github-script@v8
+        env:
+          PR_URL: ${{ steps.pr.outputs.pr-url }}
+          REPO_NAME: ${{ steps.parse.outputs.repo-name }}
+        with:
+          script: |
+            const prUrl = process.env.PR_URL;
+            const repoName = process.env.REPO_NAME;
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: [
+                `### PR created`,
+                ``,
+                `**PR**: ${prUrl}`,
+                `**Repo**: \`nsalab-tmn/${repoName}\` (created on merge)`,
+                ``,
+                `**What happens next:**`,
+                `1. Terraform plan runs on the PR`,
+                `2. Review and merge the PR`,
+                `3. Terraform apply creates the repo`,
+                `4. This issue closes automatically`,
+              ].join('\n'),
+            });
+
+      - name: Comment on failure
+        if: failure()
+        uses: actions/github-script@v8
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `### Scaffold failed\n\nCheck the [workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}) for details.`,
+            });

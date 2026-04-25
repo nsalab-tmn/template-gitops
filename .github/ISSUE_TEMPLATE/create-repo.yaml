@@ -1,0 +1,41 @@
+name: Create repository
+description: Request a new repository managed by this GitOps config
+labels: [repo-request]
+body:
+  - type: input
+    id: repo-name
+    attributes:
+      label: Repository name
+      description: "Will be created as nsalab-tmn/<name>"
+      placeholder: "project-service"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: One-line repo description
+      placeholder: "Service for handling API requests"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: visibility
+    attributes:
+      label: Visibility
+      options:
+        - private
+        - internal
+        - public
+    validations:
+      required: true
+
+  - type: textarea
+    id: justification
+    attributes:
+      label: Justification
+      description: Why is this repository needed?
+      placeholder: "New microservice for the project that handles..."
+    validations:
+      required: true
