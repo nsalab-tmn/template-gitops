@@ -9,6 +9,7 @@ jobs:
     uses: nsalab-tmn/github-automation/.github/workflows/reusable-terraform-plan.yaml@main
     with:
       working-directory: terraform
+      backend-key: "${{ github.event.repository.name }}.tfstate"
     secrets:
       doorman-client-id: ${{ secrets.DOORMAN_CLIENT_ID }}
       doorman-private-key: ${{ secrets.DOORMAN_PRIVATE_KEY }}

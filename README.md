@@ -1,6 +1,6 @@
-# {{PROJECT_NAME}} GitOps
+# Project GitOps
 
-Terraform-managed GitHub resources for the {{PROJECT_NAME}} project.
+Terraform-managed GitHub resources for this project.
 
 ## What this repo manages
 
