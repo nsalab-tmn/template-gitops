@@ -1,0 +1,21 @@
+name: Delete repository
+description: Request deletion of a repository managed by this GitOps config
+labels: [repo-delete]
+body:
+  - type: input
+    id: repo-name
+    attributes:
+      label: Repository name
+      description: "Will delete nsalab-tmn/<name>"
+      placeholder: "project-service"
+    validations:
+      required: true
+
+  - type: textarea
+    id: justification
+    attributes:
+      label: Justification
+      description: Why should this repository be deleted?
+      placeholder: "Service has been decommissioned and replaced by..."
+    validations:
+      required: true

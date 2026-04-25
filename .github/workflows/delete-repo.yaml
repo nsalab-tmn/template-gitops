@@ -1,0 +1,174 @@
+name: delete-repo
+run-name: "[${{github.run_number}}] Delete repo [${{github.event.issue.title}}]"
+
+on:
+  issues:
+    types: [opened]
+
+concurrency:
+  group: delete-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  issues: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  delete:
+    if: contains(github.event.issue.labels.*.name, 'repo-delete')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Generate app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: nsalab-tmn
+
+      - name: Parse issue form
+        id: parse
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const body = context.payload.issue.body || '';
+
+            function getField(name) {
+              const regex = new RegExp(`### ${name}\\s*\\n\\s*([\\s\\S]*?)(?=\\n###|$)`, 'i');
+              const match = body.match(regex);
+              return match ? match[1].trim() : '';
+            }
+
+            const fields = {
+              'repo-name': { value: getField('Repository name'), required: true },
+              'justification': { value: getField('Justification'), required: true },
+            };
+
+            for (const [key, { value, required }] of Object.entries(fields)) {
+              if (required && !value) {
+                core.setFailed(`Missing required field: ${key}`);
+                return;
+              }
+              core.setOutput(key, value);
+            }
+
+            const namePattern = /^[a-z0-9][a-z0-9-]*$/;
+            if (!namePattern.test(fields['repo-name'].value)) {
+              core.setFailed(`Invalid repo name: ${fields['repo-name'].value} (must be lowercase alphanumeric with hyphens)`);
+              return;
+            }
+
+      - name: Check if repo is in config
+        env:
+          REPO_NAME: ${{ steps.parse.outputs.repo-name }}
+        run: |
+          if ! grep -v '^\s*#' terraform/configs/repos.yaml | grep -q "name: ${REPO_NAME}$"; then
+            echo "::error::Repository ${REPO_NAME} not found in terraform/configs/repos.yaml"
+            exit 1
+          fi
+
+      - name: Remove repo from config
+        env:
+          REPO_NAME: ${{ steps.parse.outputs.repo-name }}
+        run: |
+          python3 << 'PYEOF'
+          import yaml, os
+
+          repo_name = os.environ["REPO_NAME"]
+
+          with open("terraform/configs/repos.yaml") as f:
+              config = yaml.safe_load(f)
+
+          config["repos"] = [
+              r for r in config.get("repos", [])
+              if r["name"] != repo_name
+          ]
+
+          with open("terraform/configs/repos.yaml", "w") as f:
+              yaml.dump(config, f, default_flow_style=False, sort_keys=False)
+          PYEOF
+
+      - name: Create PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPO_NAME: ${{ steps.parse.outputs.repo-name }}
+          JUSTIFICATION: ${{ steps.parse.outputs.justification }}
+        run: |
+          BRANCH="infra/${ISSUE_NUMBER}-delete-${REPO_NAME}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${BRANCH}"
+          git add terraform/configs/repos.yaml
+          git commit -m "Remove ${REPO_NAME} from Terraform config
+
+          Closes #${ISSUE_NUMBER}"
+          git push origin "${BRANCH}"
+
+          PR_URL=$(gh pr create \
+            --title "Delete repo: ${REPO_NAME}" \
+            --body "$(cat <<EOF
+## Summary
+
+Delete \`nsalab-tmn/${REPO_NAME}\` by removing it from Terraform config.
+
+**WARNING**: Merging this PR will permanently delete the repository and all its contents.
+
+## Justification
+
+${JUSTIFICATION}
+
+Closes #${ISSUE_NUMBER}
+EOF
+          )")
+
+          echo "pr-url=${PR_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on issue
+        if: success()
+        uses: actions/github-script@v8
+        env:
+          PR_URL: ${{ steps.pr.outputs.pr-url }}
+          REPO_NAME: ${{ steps.parse.outputs.repo-name }}
+        with:
+          script: |
+            const prUrl = process.env.PR_URL;
+            const repoName = process.env.REPO_NAME;
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: [
+                `### PR created`,
+                ``,
+                `**PR**: ${prUrl}`,
+                `**Repo**: \`nsalab-tmn/${repoName}\` (deleted on merge)`,
+                ``,
+                `**What happens next:**`,
+                `1. Terraform plan runs on the PR — will show the repo being destroyed`,
+                `2. Review and merge the PR`,
+                `3. Terraform apply deletes the repo`,
+                `4. This issue closes automatically`,
+                ``,
+                `**WARNING**: Merging the PR will permanently delete the repository.`,
+              ].join('\n'),
+            });
+
+      - name: Comment on failure
+        if: failure()
+        uses: actions/github-script@v8
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `### Delete request failed\n\nCheck the [workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}) for details.`,
+            });
