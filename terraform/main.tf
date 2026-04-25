@@ -7,6 +7,10 @@ module "github_repo" {
   name        = each.value.name
   description = lookup(each.value, "description", "")
   visibility  = lookup(each.value, "visibility", "private")
+  template = lookup(each.value, "template", null) != null ? {
+    owner      = "nsalab-tmn"
+    repository = each.value.template
+  } : null
 }
 
 module "github_labels" {

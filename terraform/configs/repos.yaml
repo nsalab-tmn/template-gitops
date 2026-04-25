@@ -3,3 +3,4 @@ repos: []
   # - name: project-service
   #   description: "Service description"
   #   visibility: private
+  #   template: template-generic    # optional, defaults to no template
