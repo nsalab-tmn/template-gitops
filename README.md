@@ -1,6 +1,8 @@
 # Project GitOps
+<!-- TEMPLATE: Replace heading with your project name, e.g. "# Cheburnet GitOps" -->
 
 Terraform-managed GitHub resources for this project.
+<!-- TEMPLATE: Link to your project's knowledge base repo -->
 
 > **Contributors**: see [CONTRIBUTING.md](CONTRIBUTING.md) for workflow and [docs/conventions.md](docs/conventions.md) for technical reference.
 

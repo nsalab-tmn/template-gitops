@@ -1,4 +1,5 @@
 # Technical Reference
+<!-- TEMPLATE: Customize this file with project-specific details -->
 
 ## What this repo manages
 
