@@ -1,3 +1,12 @@
+# Labels for this gitops repo itself
+module "self_labels" {
+  count      = var.self_repo_name != "" ? 1 : 0
+  source     = "github.com/nsalab-tmn/github-automation//terraform/modules/github_issue_labels?ref=main"
+  repository = var.self_repo_name
+  labels     = lookup(local.labels, "default_labels", [])
+}
+
+# Project repositories
 module "github_repo" {
   for_each = {
     for r in lookup(local.repos, "repos", []) :
