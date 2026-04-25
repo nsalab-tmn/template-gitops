@@ -39,3 +39,10 @@ body:
       placeholder: "New microservice for the project that handles..."
     validations:
       required: true
+
+  - type: input
+    id: upstream-issue
+    attributes:
+      label: Upstream issue
+      description: "Issue that triggered the need for this repo (optional)"
+      placeholder: "nsalab-tmn/project-repo#42"

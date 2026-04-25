@@ -77,10 +77,13 @@ jobs:
               return;
             }
 
+            const upstreamIssue = getField('Upstream issue');
+
             core.setOutput('repo-name', repoName);
             core.setOutput('description', description);
             core.setOutput('visibility', visibility);
             core.setOutput('justification', justification);
+            core.setOutput('upstream-issue', upstreamIssue);
 
       - name: Check if repo already in config
         env:
@@ -110,11 +113,14 @@ jobs:
           if config.get("repos") is None:
               config["repos"] = []
 
-          config["repos"].append({
+          entry = {
               "name": repo_name,
               "description": description,
-              "visibility": visibility
-          })
+              "visibility": visibility,
+              "template": "template-generic"
+          }
+
+          config["repos"].append(entry)
 
           with open("terraform/configs/repos.yaml", "w") as f:
               yaml.dump(config, f, default_flow_style=False, sort_keys=False)
@@ -128,6 +134,7 @@ jobs:
           REPO_NAME: ${{ steps.parse.outputs.repo-name }}
           JUSTIFICATION: ${{ steps.parse.outputs.justification }}
           VISIBILITY: ${{ steps.parse.outputs.visibility }}
+          UPSTREAM_ISSUE: ${{ steps.parse.outputs.upstream-issue }}
         run: |
           BRANCH="infra/${ISSUE_NUMBER}-add-${REPO_NAME}"
 
@@ -140,12 +147,19 @@ jobs:
           Closes #${ISSUE_NUMBER}"
           git push origin "${BRANCH}"
 
+          UPSTREAM_LINE=""
+          if [ -n "${UPSTREAM_ISSUE}" ]; then
+            UPSTREAM_LINE="**Upstream**: ${UPSTREAM_ISSUE}"
+          fi
+
           PR_URL=$(gh pr create \
             --title "Add repo: ${REPO_NAME}" \
             --body "$(cat <<EOF
 ## Summary
 
-Create \`nsalab-tmn/${REPO_NAME}\` (${VISIBILITY}).
+Create \`nsalab-tmn/${REPO_NAME}\` (${VISIBILITY}) from \`template-generic\`.
+
+${UPSTREAM_LINE}
 
 ## Justification
 
