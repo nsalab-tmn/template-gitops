@@ -1,5 +1,5 @@
-name: scaffold-repo
-run-name: "[${{github.run_number}}] Scaffold repo [${{github.event.issue.title}}]"
+name: create-repo
+run-name: "[${{github.run_number}}] Create repo [${{github.event.issue.title}}]"
 
 on:
   issues:
@@ -43,139 +43,40 @@ jobs:
               return match ? match[1].trim() : '';
             }
 
-            const repoName = getField('Repository name');
-            const description = getField('Description');
-            const visibility = getField('Visibility');
-            const justification = getField('Justification');
+            const fields = {
+              'repo-name': { value: getField('Repository name'), required: true },
+              'description': { value: getField('Description'), required: true },
+              'visibility': { value: getField('Visibility'), required: true },
+              'justification': { value: getField('Justification'), required: true },
+              'upstream-issue': { value: getField('Upstream issue'), required: false },
+            };
 
-            if (!repoName) {
-              core.setFailed('Missing required field: Repository name');
-              return;
-            }
-            if (!description) {
-              core.setFailed('Missing required field: Description');
-              return;
-            }
-            if (!visibility) {
-              core.setFailed('Missing required field: Visibility');
-              return;
-            }
-            if (!justification) {
-              core.setFailed('Missing required field: Justification');
-              return;
+            for (const [key, { value, required }] of Object.entries(fields)) {
+              if (required && !value) {
+                core.setFailed(`Missing required field: ${key}`);
+                return;
+              }
+              core.setOutput(key, value);
             }
 
-            const namePattern = /^[a-z0-9][a-z0-9-]*$/;
-            if (!namePattern.test(repoName)) {
-              core.setFailed(`Invalid repo name: ${repoName} (must be lowercase alphanumeric with hyphens)`);
-              return;
-            }
-
-            const validVisibility = ['private', 'internal', 'public'];
-            if (!validVisibility.includes(visibility)) {
-              core.setFailed(`Invalid visibility: ${visibility} (must be private, internal, or public)`);
-              return;
-            }
-
-            const upstreamIssue = getField('Upstream issue');
-
-            core.setOutput('repo-name', repoName);
-            core.setOutput('description', description);
-            core.setOutput('visibility', visibility);
-            core.setOutput('justification', justification);
-            core.setOutput('upstream-issue', upstreamIssue);
-
-      - name: Check if repo already in config
+      - name: Run scaffold script
+        id: scaffold
         env:
-          REPO_NAME: ${{ steps.parse.outputs.repo-name }}
-        run: |
-          if grep -q "name: ${REPO_NAME}$" terraform/configs/repos.yaml; then
-            echo "::error::Repository ${REPO_NAME} already exists in terraform/configs/repos.yaml"
-            exit 1
-          fi
-
-      - name: Add repo to config
-        env:
+          ORG: nsalab-tmn
           REPO_NAME: ${{ steps.parse.outputs.repo-name }}
           DESCRIPTION: ${{ steps.parse.outputs.description }}
           VISIBILITY: ${{ steps.parse.outputs.visibility }}
-        run: |
-          python3 << 'PYEOF'
-          import yaml, os
-
-          repo_name = os.environ["REPO_NAME"]
-          description = os.environ["DESCRIPTION"]
-          visibility = os.environ["VISIBILITY"]
-
-          with open("terraform/configs/repos.yaml") as f:
-              config = yaml.safe_load(f)
-
-          if config.get("repos") is None:
-              config["repos"] = []
-
-          entry = {
-              "name": repo_name,
-              "description": description,
-              "visibility": visibility,
-              "template": "template-generic"
-          }
-
-          config["repos"].append(entry)
-
-          with open("terraform/configs/repos.yaml", "w") as f:
-              yaml.dump(config, f, default_flow_style=False, sort_keys=False)
-          PYEOF
-
-      - name: Create PR
-        id: pr
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          REPO_NAME: ${{ steps.parse.outputs.repo-name }}
           JUSTIFICATION: ${{ steps.parse.outputs.justification }}
-          VISIBILITY: ${{ steps.parse.outputs.visibility }}
           UPSTREAM_ISSUE: ${{ steps.parse.outputs.upstream-issue }}
-        run: |
-          BRANCH="infra/${ISSUE_NUMBER}-add-${REPO_NAME}"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "${BRANCH}"
-          git add terraform/configs/repos.yaml
-          git commit -m "Add ${REPO_NAME} to Terraform config
-
-          Closes #${ISSUE_NUMBER}"
-          git push origin "${BRANCH}"
-
-          UPSTREAM_LINE=""
-          if [ -n "${UPSTREAM_ISSUE}" ]; then
-            UPSTREAM_LINE="**Upstream**: ${UPSTREAM_ISSUE}"
-          fi
-
-          PR_URL=$(gh pr create \
-            --title "Add repo: ${REPO_NAME}" \
-            --body "$(cat <<EOF
-## Summary
-
-Create \`nsalab-tmn/${REPO_NAME}\` (${VISIBILITY}) from \`template-generic\`.
-
-${UPSTREAM_LINE}
-
-## Justification
-
-${JUSTIFICATION}
-
-Closes #${ISSUE_NUMBER}
-EOF
-          )")
-
-          echo "pr-url=${PR_URL}" >> "$GITHUB_OUTPUT"
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: ./scripts/scaffold-repo.sh
 
       - name: Comment on issue
         if: success()
         uses: actions/github-script@v8
         env:
-          PR_URL: ${{ steps.pr.outputs.pr-url }}
+          PR_URL: ${{ steps.scaffold.outputs.pr-url }}
           REPO_NAME: ${{ steps.parse.outputs.repo-name }}
         with:
           script: |
