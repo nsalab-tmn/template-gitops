@@ -75,3 +75,11 @@ Azure Blob Storage → stsndbxghtfstate01/tfstate/<repo-name>.tfstate
 ## Known gotchas
 
 <!-- Add project-specific gotchas below -->
+
+### `project-number: 0` in `housekeeping.yaml` is a placeholder
+
+`.github/workflows/housekeeping.yaml` contains `project-number: 0` in three jobs (`auto-project`, `issue-defaults`, `project-sync`). This is an **intentional template placeholder** — the value `0` is not a valid GitHub Projects board number and the project-board jobs will silently no-op until it is replaced.
+
+**Action required during Phase 4 adoption:** replace all three occurrences with the actual GitHub Projects board number for this repo's project board. The board number appears in the project board URL: `https://github.com/orgs/<org>/projects/<N>` — `<N>` is the value to set. See `docs/adoption.md` for the full Phase 4 checklist.
+
+> **Tip:** `CONTRIBUTING.md` step 2 points here for config formats and gotchas — share that link with anyone onboarding to this repo.
