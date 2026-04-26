@@ -7,7 +7,7 @@
 1. Read this file
 2. Read [docs/conventions.md](docs/conventions.md) for config formats and technical details
 3. Check the pinned issue for current state and planned work
-<!-- TEMPLATE: Add link to project knowledge base as step 4 -->
+4. Consuming repos should add a link to their project knowledge base here
 
 ## Quick reference
 

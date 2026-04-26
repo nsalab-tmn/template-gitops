@@ -1,8 +1,6 @@
-# Project GitOps
-<!-- TEMPLATE: Replace heading with your project name, e.g. "# Cheburnet GitOps" -->
+# template-gitops
 
-Terraform-managed GitHub resources for this project.
-<!-- TEMPLATE: Link to your project's knowledge base repo -->
+Terraform-managed GitHub resources for this project. This is the org template repo — consuming repos should update this heading and description to match their project.
 
 > **Contributors**: see [CONTRIBUTING.md](CONTRIBUTING.md) for workflow and [docs/conventions.md](docs/conventions.md) for technical reference.
 

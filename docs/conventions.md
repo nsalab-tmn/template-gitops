@@ -1,5 +1,4 @@
 # Technical Reference
-<!-- TEMPLATE: Customize this file with project-specific details -->
 
 ## What this repo manages
 
@@ -74,4 +73,6 @@ Azure Blob Storage → stsndbxghtfstate01/tfstate/<repo-name>.tfstate
 
 ## Known gotchas
 
-<!-- Add project-specific gotchas below -->
+- Modules are sourced from `github-automation` at a fixed ref — update the ref in `main.tf` when pulling upstream module changes.
+- State key is set at `terraform init` time; renaming the repo requires manual state migration.
+- Consuming repos should add project-specific gotchas here.
