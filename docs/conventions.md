@@ -76,9 +76,3 @@ Azure Blob Storage → stsndbxghtfstate01/tfstate/<repo-name>.tfstate
 - Modules are sourced from `github-automation` at a fixed ref — update the ref in `main.tf` when pulling upstream module changes.
 - State key is set at `terraform init` time; renaming the repo requires manual state migration.
 - Consuming repos should add project-specific gotchas here.
-
-### `project-number: 0` in `housekeeping.yaml` is a placeholder
-
-`.github/workflows/housekeeping.yaml` contains `project-number: 0` in three jobs (`auto-project`, `issue-defaults`, `project-sync`). This is an **intentional template placeholder** — the value `0` is not a valid GitHub Projects board number and the project-board jobs will silently no-op until it is replaced.
-
-**Action required during Phase 4 adoption:** replace all three occurrences with the actual GitHub Projects board number for this repo's project board. The board number appears in the project board URL: `https://github.com/orgs/<org>/projects/<N>` — `<N>` is the value to set.
