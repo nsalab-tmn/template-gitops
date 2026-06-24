@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 jobs:
   apply:
-    uses: nsalab-tmn/github-automation/.github/workflows/reusable-terraform-apply.yaml@main
+    uses: ./.github/workflows/reusable-terraform-apply.yaml
     with:
       working-directory: terraform
       backend-key: "${{ github.event.repository.name }}.tfstate"

@@ -25,7 +25,7 @@ Or use the **Create repository** / **Delete repository** issue forms for self-se
 ```
 .github/
   ISSUE_TEMPLATE/         Issue forms (create/delete repo, bug, enhancement)
-  workflows/              CI/CD (TF plan/apply, housekeeping, scaffold)
+  workflows/              CI/CD (TF plan/apply, scaffold/delete repo)
   pull_request_template.md
 docs/
   conventions.md          Technical reference (config formats, modules)
